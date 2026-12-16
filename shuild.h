@@ -31,31 +31,27 @@ typedef enum SHUPlatform
     SHUPlatform_MacOS = 3,
 } SHUPlatform;
 
-// the preprocessor cannot read enums, so SHUM_HOST_PLATFORM is the enum's number, and #if checks the host with SHUM_HOST_WINDOWS, SHUM_HOST_LINUX and SHUM_HOST_MACOS, each 1 or 0
+/// @brief The system shuild runs on, a SHUPlatform. (eg. if (SHUM_HOST_PLATFORM == SHUPlatform_Windows))
 #if defined(_WIN32)
+#define SHUM_HOST_PLATFORM 1
 #define SHUM_HOST_WINDOWS 1
 #define SHUM_HOST_LINUX 0
 #define SHUM_HOST_MACOS 0
-/// @brief The system shuild runs on, a SHUPlatform. (eg. if (SHUM_HOST_PLATFORM == SHUPlatform_Windows))
-#define SHUM_HOST_PLATFORM 1
 #elif defined(__linux__)
+#define SHUM_HOST_PLATFORM 2
 #define SHUM_HOST_WINDOWS 0
 #define SHUM_HOST_LINUX 1
 #define SHUM_HOST_MACOS 0
-/// @brief The system shuild runs on, a SHUPlatform. (eg. if (SHUM_HOST_PLATFORM == SHUPlatform_Windows))
-#define SHUM_HOST_PLATFORM 2
 #elif defined(__APPLE__) && defined(__MACH__)
+#define SHUM_HOST_PLATFORM 3
 #define SHUM_HOST_WINDOWS 0
 #define SHUM_HOST_LINUX 0
 #define SHUM_HOST_MACOS 1
-/// @brief The system shuild runs on, a SHUPlatform. (eg. if (SHUM_HOST_PLATFORM == SHUPlatform_Windows))
-#define SHUM_HOST_PLATFORM 3
 #else
+#define SHUM_HOST_PLATFORM 0
 #define SHUM_HOST_WINDOWS 0
 #define SHUM_HOST_LINUX 0
 #define SHUM_HOST_MACOS 0
-/// @brief The system shuild runs on, a SHUPlatform. (eg. if (SHUM_HOST_PLATFORM == SHUPlatform_Windows))
-#define SHUM_HOST_PLATFORM 0
 #endif
 
 /// @brief Get the name of the given platform.
@@ -79,20 +75,22 @@ typedef enum SHUCompiler
     SHUCompiler_GCC = 2,
 } SHUCompiler;
 
-#if defined(__clang__)
 /// @brief The family of the compiler that compiles this file, a SHUCompiler.
+#if defined(__clang__)
 #define SHUM_HOST_COMPILER 1
+#elif defined(__GNUC__)
+#define SHUM_HOST_COMPILER 2
+#else
+#warning "Unrecognized host compiler"
+#define SHUM_HOST_COMPILER 0
+#endif
+
 /// @brief Version of the host compiler.
+#if defined(__clang__)
 #define SHUM_HOST_COMPILER_VERSION (__clang_major__ * 10000 + __clang_minor__ * 100 + __clang_patchlevel__)
 #elif defined(__GNUC__)
-/// @brief The family of the compiler that compiles this file, a SHUCompiler.
-#define SHUM_HOST_COMPILER 2
-/// @brief Version of the host compiler.
 #define SHUM_HOST_COMPILER_VERSION (__GNUC__ * 10000 + __GNUC_MINOR__ * 100 + __GNUC_PATCHLEVEL__)
 #else
-/// @brief The family of the compiler that compiles this file, a SHUCompiler.
-#define SHUM_HOST_COMPILER 0
-/// @brief Version of the host compiler.
 #define SHUM_HOST_COMPILER_VERSION 0
 #endif
 
@@ -156,10 +154,10 @@ typedef enum SHUCompiler
 #define SHUM_COLOR_DIM(string) "\x1b[2m" string SHUM_COLOR_RESET
 
 // the colours of the parts of log lines; shuild's own lines use them, and a build script's lines with SHU_UtilLog can too (eg. "built " SHUM_LOG_NAME("%s"))
-#define SHUM_LOG_NAME(string) SHUM_COLOR_MAGENTA(string)  // a module, a library or a project
-#define SHUM_LOG_PATH(string) SHUM_COLOR_CYAN(string)     // a file or a directory
-#define SHUM_LOG_COMMAND(string) SHUM_COLOR_DIM(string)   // a command line
-#define SHUM_LOG_VALUE(string) SHUM_COLOR_BOLD(string)    // a setting's value, such as a build type or a compiler
+#define SHUM_LOG_NAME(string) SHUM_COLOR_MAGENTA(string) // a module, a library or a project
+#define SHUM_LOG_PATH(string) SHUM_COLOR_CYAN(string)    // a file or a directory
+#define SHUM_LOG_COMMAND(string) SHUM_COLOR_DIM(string)  // a command line
+#define SHUM_LOG_VALUE(string) SHUM_COLOR_BOLD(string)   // a setting's value, such as a build type or a compiler
 
 #if SHUM_HOST_WINDOWS
 #define SHUM_PATH_SEPARATOR '\\'
@@ -334,11 +332,11 @@ typedef struct SHUFlagList
 typedef struct SHUFlag
 {
     SHUFlagKind kind;
-    const char *shortName; // (eg. -b), or NULL
-    const char *longName;  // (eg. --build)
-    const char *value;     // the value's name in the help (eg. TYPE), or NULL for a Switch
-    const char *help;      // one line, or more with '\n' between them
-    void *target;          // where the value goes: a bool *, a const char **, an int * or a SHUFlagList *
+    const char *shortName;        // (eg. -b), or NULL
+    const char *longName;         // (eg. --build)
+    const char *value;            // the value's name in the help (eg. TYPE), or NULL for a Switch
+    const char *help;             // one line, or more with '\n' between them
+    void *target;                 // where the value goes: a bool *, a const char **, an int * or a SHUFlagList *
     const SHUFlagChoice *choices; // a Choice's names, ended by one whose name is NULL
 } SHUFlag;
 
@@ -1663,7 +1661,8 @@ static i32 SHUI_ShellRun(const char *command)
 
 #if !SHUM_HOST_WINDOWS
     // system gives the wait status, not the exit code
-    result = result == -1 ? -1 : WIFEXITED(result) ? WEXITSTATUS(result) : -1;
+    result = result == -1 ? -1 : WIFEXITED(result) ? WEXITSTATUS(result)
+                                                   : -1;
 #endif
 
     return result;
@@ -2195,7 +2194,7 @@ static u64 SHUI_CacheSettingsHash(void)
 #define SHUI_HASH_STRING(string)                    \
     for (const char *c = (string); *c != '\0'; c++) \
     {                                               \
-        SHUI_HASH_BYTE((u8)*c);                     \
+        SHUI_HASH_BYTE((u8) * c);                   \
     }                                               \
     SHUI_HASH_MIX
     // the count tells an empty list from none
