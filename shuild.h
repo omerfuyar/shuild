@@ -2738,6 +2738,22 @@ static bool SHUI_ModuleLinksNewer(const char *outputFile)
 
     return false;
 }
+
+// a module is linked again when one of its objects is newer than its output, as after a build that put its output in another directory
+static bool SHUI_ModuleObjectsNewer(const SHUI_StringList *objectFiles, const char *outputFile)
+{
+    i64 outputTime = SHUI_FileGetEditTime(outputFile);
+
+    for (usz i = 0; i < objectFiles->count; i++)
+    {
+        if (SHUI_FileNewerThan(objectFiles->data[i], outputTime))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
 #endif
 
 // a directory is searched at run time only if it holds a dynamic library that the module links
@@ -3806,7 +3822,7 @@ void SHUI_ModuleCompile(SHUModuleType type, const char *directory)
     bool needsLink = SHUILD.MODULE.compiledCount > 0 || SHUI_FileGetType(outputFile) != SHUFileType_Regular;
 
 #ifdef SHUC_ENABLE_INCREMENTAL
-    needsLink = needsLink || (type != SHUModuleType_LibraryStatic && SHUI_ModuleLinksNewer(outputFile));
+    needsLink = needsLink || SHUI_ModuleObjectsNewer(&objectFiles, outputFile) || (type != SHUModuleType_LibraryStatic && SHUI_ModuleLinksNewer(outputFile));
 #endif
 
     if (needsLink)
