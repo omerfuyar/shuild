@@ -2306,13 +2306,23 @@ static void SHUI_CacheSaveSettings(void)
     SHUI_FileWrite(SHUI_CacheSettingsFile(), csv(cs(hash, strlen(hash))));
 }
 
-// a source's object or dependency file in the module's cache: its path in the module, with its extension's last letter replaced (eg. src/main.c is src/main.o)
+// a source's object or dependency file in the module's cache: its path in the module, with its extension's last letter replaced (eg. src/main.c is src/main.o).
+// a source outside the module's folder has a folder __ there for each .., so its object stays in this cache, which a build of another type does not share
 static char *SHUI_CacheUnitFile(const char *sourceFile, const char *extension)
 {
     usz rootLength = (usz)strlen(SHUILD.MODULE.root);
     int unitLength = (int)((usz)strlen(sourceFile) - rootLength - 1);
+    char *unit = SHU_UtilFormat("%.*s%s", unitLength, sourceFile + rootLength, extension);
 
-    return SHU_UtilFormat("%s%.*s%s", SHUI_CacheModuleDirectory(), unitLength, sourceFile + rootLength, extension);
+    for (char *c = unit; *c != '\0'; c++)
+    {
+        if ((c == unit || SHUI_PathIsSeparator(c[-1])) && strncmp(c, "..", 2) == 0 && SHUI_PathIsSeparator(c[2]))
+        {
+            memcpy(c, "__", 2);
+        }
+    }
+
+    return SHU_UtilFormat("%s%s", SHUI_CacheModuleDirectory(), unit);
 }
 
 #pragma endregion Cache
