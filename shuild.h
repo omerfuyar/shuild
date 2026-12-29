@@ -216,7 +216,8 @@ typedef struct SHUCompilerInfo
 /// @brief Called by SHU_UtilListDirectory for each entry. A directory's path ends with a separator. (eg. src/utils/)
 typedef void (*SHUListFunction)(const char *path, SHUFileType type, void *data);
 
-// every path that shuild takes is relative to the build script's directory, unless it says otherwise
+// every path that shuild takes is relative to the build script's directory, unless it says otherwise; the Util functions take a full path too, such as
+// one that a user gives to the build script (eg. /usr/bin/cc, C:/tools/cc.exe)
 
 #pragma region Shuild
 
@@ -266,7 +267,7 @@ void SHU_UtilRunLogged(const char *log, const char *commandFormat, ...) __attrib
 /// @brief Gets the build script's directory, with a separator at its end. Do not free it.
 const char *SHU_UtilGetScriptDirectory(void);
 
-/// @brief Gets a path's full path, with the system's separators, as a command takes it. Free it with free.
+/// @brief Gets a path's full path, with the system's separators, as a command takes it. One that is full already stays as it is. Free it with free.
 char *SHU_UtilGetPath(const char *path);
 
 /// @brief Gets a file's type: SHUFileType_Invalid if it does not exist.
@@ -929,9 +930,18 @@ static char *SHUI_PathJoinDirectory(const char *directory, const char *path)
     return SHU_UtilFormat("%s" SHUM_PATH_SEPARATOR_STR, joined);
 }
 
+/// @brief Whether a path is full: it starts at the system's root, or on Windows at a drive's. (eg. /usr/bin, C:/tools)
+static bool SHUI_PathIsFull(const char *path)
+{
+    bool letter = (path[0] >= 'a' && path[0] <= 'z') || (path[0] >= 'A' && path[0] <= 'Z');
+    bool drive = SHUM_HOST_WINDOWS && letter && path[1] == ':' && SHUI_PathIsSeparator(path[2]);
+
+    return drive || SHUI_PathIsSeparator(path[0]);
+}
+
 static char *SHUI_PathFromScript(const char *path)
 {
-    return SHUI_PathJoin(SHUI_PathScriptDirectory(), path);
+    return SHUI_PathJoin(SHUI_PathIsFull(path) ? "" : SHUI_PathScriptDirectory(), path);
 }
 
 // a path from the build script's directory, for logs

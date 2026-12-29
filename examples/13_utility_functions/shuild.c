@@ -56,6 +56,13 @@ int main(int argc, char **argv)
     SHU_UtilLog("a command would run " SHUM_LOG_PATH("%s"), program);
     free(program);
 
+    // A full path stays as it is, so a path that a user gives to the build script can be either.
+    char *greetingPath = SHU_UtilGetPath("greeting.txt");
+    char *samePath = SHU_UtilGetPath(greetingPath);
+    SHU_Assert(strcmp(greetingPath, samePath) == 0 && SHU_UtilFileExists(greetingPath) == SHUFileType_Regular, "The full path does not stay as it is.");
+    free(samePath);
+    free(greetingPath);
+
     // Deleting what is not there does nothing, so a build removes an old file or directory without checking first.
     SHU_UtilDeleteFile("build/old/");
 
